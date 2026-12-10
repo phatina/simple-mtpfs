@@ -452,9 +452,11 @@ int SMTPFileSystem::getattr(const char *path, struct stat *buf)
         if (!content) {
             return -ENOENT;
         }
+        m_device.dirRefresh(content);
 
         if (content->dir(tmp_file)) {
             const TypeDir *dir = content->dir(tmp_file);
+            m_device.dirRefresh(dir);
             buf->st_ino = dir->id();
             buf->st_mode = S_IFDIR | 0775;
             buf->st_nlink = 2;
@@ -810,6 +812,7 @@ int SMTPFileSystem::readdir(const char *path, void *buf, fuse_fill_dir_t filler,
     const TypeDir *content = m_device.dirFetchContent(std::string(path));
     if (!content)
         return -ENOENT;
+    m_device.dirRefresh(content);
 
     const std::set<TypeDir> dirs = content->dirs();
     const std::set<TypeFile> files = content->files();
