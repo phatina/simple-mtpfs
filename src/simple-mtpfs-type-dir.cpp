@@ -85,6 +85,7 @@ void TypeDir::addDir(const TypeDir &dir)
 {
     enterCritical();
     m_dirs.insert(dir);
+    touch();
     leaveCritical();
 }
 
@@ -92,6 +93,7 @@ void TypeDir::addFile(const TypeFile &file)
 {
     enterCritical();
     m_files.insert(file);
+    touch();
     leaveCritical();
 }
 
@@ -104,6 +106,7 @@ bool TypeDir::removeDir(const TypeDir &dir)
         return false;
     }
     m_dirs.erase(it);
+    touch();
     leaveCritical();
     return true;
 }
@@ -117,6 +120,7 @@ bool TypeDir::removeFile(const TypeFile &file)
         return false;
     }
     m_files.erase(it);
+    touch();
     leaveCritical();
     return true;
 }

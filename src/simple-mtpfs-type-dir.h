@@ -18,6 +18,7 @@
 #ifndef SMTPFS_TYPE_DIR_H
 #define SMTPFS_TYPE_DIR_H
 
+#include <ctime>
 #include <mutex>
 #include <set>
 #include <string>
@@ -38,8 +39,17 @@ public:
     void leaveCritical() const { m_access_mutex.unlock(); }
 
     void clear() { m_dirs.clear(); m_files.clear(); }
-    void setFetched(bool f = true) { m_fetched = f; }
+    void setFetched(bool f = true) { m_fetched = f; m_checked = time(nullptr); }
     bool isFetched() const { return m_fetched; }
+    // true at most once a second for a fetched directory: time to re-list it
+    bool checkDue()
+    {
+        const time_t now = time(nullptr);
+        if (!m_fetched || m_checked == now)
+            return false;
+        m_checked = now;
+        return true;
+    }
     void addDir(const TypeDir &dir);
     void addFile(const TypeFile &file);
     bool removeDir(const TypeDir &dir);
@@ -65,11 +75,16 @@ public:
     bool operator <(const TypeDir &rhs) const { return TypeBasic::operator <(rhs); }
 
 private:
+    // a fetched directory's listing changed: bump its mtime, which is what
+    // file managers polling stat() look at
+    void touch() { if (m_fetched) m_modif_date = time(nullptr); }
+
     std::set<TypeDir> m_dirs;
     std::set<TypeFile> m_files;
     mutable std::mutex m_access_mutex;
     bool m_fetched;
     time_t m_modif_date;
+    time_t m_checked = 0;
 };
 
 #endif // SMTPFS_TYPE_DIR_H

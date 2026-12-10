@@ -291,7 +291,6 @@ const TypeDir *MTPDevice::dirFetchContent(std::string path)
         return dir;
 
     criticalEnter();
-    dir->setFetched();
     LIBMTP_file_t *content = LIBMTP_Get_Files_And_Folders(
         m_device, dir->storageid(), dir->id());
     criticalLeave();
@@ -302,7 +301,49 @@ const TypeDir *MTPDevice::dirFetchContent(std::string path)
             dir->addFile(TypeFile(f));
     }
     LIBMTP_Free_Files_And_Folders(&content);
+    dir->setFetched();
     return dir;
+}
+
+// Re-list a fetched directory, at most once a second, to pick up objects
+// added or removed on the device. libmtp caches each object's metadata, so
+// renames and edits made on the device still need a remount.
+void MTPDevice::dirRefresh(const TypeDir *dir)
+{
+    TypeDir *d = const_cast<TypeDir*>(dir);
+    if (d == &m_root_dir || !d->checkDue())
+        return;
+
+    criticalEnter();
+    LIBMTP_Clear_Errorstack(m_device);
+    LIBMTP_file_t *content = LIBMTP_Get_Files_And_Folders(
+        m_device, d->storageid(), d->id());
+    // an empty directory is NULL too: only an error keeps the cached listing
+    const bool failed = !content && LIBMTP_Get_Errorstack(m_device);
+    LIBMTP_Clear_Errorstack(m_device);
+    criticalLeave();
+    if (failed)
+        return;
+
+    // drop the cached objects the device no longer lists, add the new ones
+    std::set<uint32_t> ids;
+    for (LIBMTP_file_t *f = content; f; f = f->next)
+        ids.insert(f->item_id);
+    for (const TypeDir &sub : d->dirs())
+        if (!ids.erase(sub.id()))
+            d->removeDir(sub);
+    for (const TypeFile &file : d->files())
+        if (!ids.erase(file.id()))
+            d->removeFile(file);
+    for (LIBMTP_file_t *f = content; f; f = f->next) {
+        if (!ids.count(f->item_id))
+            continue;
+        if (f->filetype == LIBMTP_FILETYPE_FOLDER)
+            d->addDir(TypeDir(f));
+        else
+            d->addFile(TypeFile(f));
+    }
+    LIBMTP_Free_Files_And_Folders(&content);
 }
 
 int MTPDevice::dirCreateNew(const std::string &path)

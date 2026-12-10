@@ -75,6 +75,7 @@ public:
     int dirRemove(const std::string &path);
     int dirRename(const std::string &oldpath, const std::string &newpath);
     const TypeDir *dirFetchContent(std::string path);
+    void dirRefresh(const TypeDir *dir);
 
     int rename(const std::string &oldpath, const std::string &newpath);
 
